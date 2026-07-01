@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Eyecon · Web Hub</title>
+  <style>
+    :root {
+      --bg: #0e1116;
+      --surface: #171b22;
+      --surface-2: #1e232c;
+      --border: #2a313c;
+      --text: #e6e9ef;
+      --muted: #8b95a5;
+      --accent: #4f8cff;
+      --accent-soft: rgba(79, 140, 255, 0.12);
+      --radius: 14px;
+      --shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.25);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; text-decoration: none; }
+
+    header {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 56px 24px 24px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 22px;
+    }
+    .logo {
+      width: 44px; height: 44px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--accent), #7b5cff);
+      display: grid; place-items: center;
+      font-weight: 800; font-size: 22px; color: #fff;
+      box-shadow: var(--shadow);
+    }
+    .brand h1 { font-size: 22px; font-weight: 700; letter-spacing: -.02em; }
+    .brand p { color: var(--muted); font-size: 13px; }
+
+    .intro { color: var(--muted); font-size: 15px; max-width: 640px; margin-bottom: 24px; }
+
+    .search {
+      position: relative;
+      max-width: 480px;
+    }
+    .search input {
+      width: 100%;
+      padding: 12px 16px 12px 42px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      font-size: 15px;
+      outline: none;
+      transition: border-color .15s, box-shadow .15s;
+    }
+    .search input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+    .search svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+
+    main { max-width: 1100px; margin: 0 auto; padding: 16px 24px 80px; }
+
+    .section { margin-top: 40px; }
+    .section-title {
+      display: flex; align-items: center; gap: 10px;
+      font-size: 13px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: .08em; color: var(--muted);
+      margin-bottom: 16px;
+    }
+    .section-title .count {
+      font-size: 11px; background: var(--surface-2); color: var(--muted);
+      padding: 2px 8px; border-radius: 20px; font-weight: 600;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 14px;
+    }
+    .card {
+      display: flex; align-items: flex-start; gap: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      transition: transform .12s ease, border-color .12s, background .12s;
+    }
+    .card:hover { transform: translateY(-2px); border-color: var(--accent); background: var(--surface-2); }
+    .card .icon {
+      flex: 0 0 40px; width: 40px; height: 40px;
+      border-radius: 10px; background: var(--accent-soft);
+      display: grid; place-items: center; font-size: 20px;
+    }
+    .card .body h3 { font-size: 15px; font-weight: 600; margin-bottom: 3px; }
+    .card .body p { font-size: 13px; color: var(--muted); }
+
+    .no-results { color: var(--muted); text-align: center; padding: 60px 0; display: none; }
+
+    footer {
+      max-width: 1100px; margin: 0 auto; padding: 24px;
+      border-top: 1px solid var(--border);
+      color: var(--muted); font-size: 12px;
+      display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+    }
+
+    @media (max-width: 600px) {
+      header { padding-top: 36px; }
+      .grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo">E</div>
+      <div>
+        <h1>Eyecon Web Hub</h1>
+        <p>Internal · docs, dashboards &amp; tools in one place</p>
+      </div>
+    </div>
+    <p class="intro">A single starting point for the team. Everything we build, monitor, and document — one click away.</p>
+    <div class="search">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+      <input id="filter" type="text" placeholder="Search tools and docs…" autocomplete="off" />
+    </div>
+  </header>
+
+  <main id="hub">
+    <!-- Sections are rendered from the data below. Edit the LINKS array. -->
+  </main>
+
+  <div class="no-results" id="noResults">No matching links.</div>
+
+  <footer>
+    <span>Eyecon · internal use only</span>
+    <span id="year"></span>
+  </footer>
+
+  <script>
+    // ─────────────────────────────────────────────────────────────
+    //  EDIT ME:  add / change links here.  {name, url, desc, icon}
+    // ─────────────────────────────────────────────────────────────
+    const LINKS = {
+      "Documentation": [
+        { name: "Onboarding Guide", url: "#", desc: "Getting started for new team members", icon: "📘" },
+        { name: "Engineering Wiki",  url: "#", desc: "Architecture, conventions, how-tos",  icon: "🛠️" },
+        { name: "API Reference",     url: "#", desc: "Backend & service endpoints",         icon: "🔌" },
+      ],
+      "Dashboards & Analytics": [
+        { name: "Amplitude",         url: "#", desc: "Product analytics & funnels",     icon: "📊" },
+        { name: "Firebase Console",  url: "#", desc: "Crashlytics, Remote Config",      icon: "🔥" },
+        { name: "Metabase",          url: "#", desc: "BI dashboards & queries",         icon: "📈" },
+        { name: "Google Analytics",  url: "#", desc: "Web & acquisition metrics",       icon: "🌐" },
+      ],
+      "Tools": [
+        { name: "Permission Cards Editor", url: "http://34.255.177.114:9090", desc: "CloudCmd file manager for cards", icon: "🃏" },
+        { name: "Figma",             url: "#", desc: "Design files & prototypes",       icon: "🎨" },
+        { name: "CI / Builds",       url: "#", desc: "Pipelines & release builds",      icon: "⚙️" },
+      ],
+      "Code": [
+        { name: "eyecon-android",    url: "#", desc: "Android app repository",          icon: "🤖" },
+        { name: "Issue Tracker",     url: "#", desc: "Tasks, bugs & sprints",           icon: "✅" },
+      ],
+    };
+    // ─────────────────────────────────────────────────────────────
+
+    const hub = document.getElementById('hub');
+    for (const [section, items] of Object.entries(LINKS)) {
+      const sec = document.createElement('section');
+      sec.className = 'section';
+      sec.innerHTML =
+        '<div class="section-title">' + section +
+        '<span class="count">' + items.length + '</span></div>' +
+        '<div class="grid">' + items.map(function(i) {
+          return '<a class="card" href="' + i.url + '" target="_blank" rel="noopener" ' +
+            'data-search="' + (i.name + ' ' + i.desc + ' ' + section).toLowerCase() + '">' +
+            '<div class="icon">' + i.icon + '</div>' +
+            '<div class="body"><h3>' + i.name + '</h3><p>' + i.desc + '</p></div></a>';
+        }).join('') + '</div>';
+      hub.appendChild(sec);
+    }
+
+    const filter = document.getElementById('filter');
+    const noResults = document.getElementById('noResults');
+    filter.addEventListener('input', function () {
+      const q = filter.value.trim().toLowerCase();
+      let shown = 0;
+      document.querySelectorAll('.card').forEach(function (c) {
+        const match = c.dataset.search.includes(q);
+        c.style.display = match ? '' : 'none';
+        if (match) shown++;
+      });
+      document.querySelectorAll('.section').forEach(function (s) {
+        const anyVisible = s.querySelectorAll('.card:not([style*="none"])').length > 0;
+        s.style.display = anyVisible ? '' : 'none';
+      });
+      noResults.style.display = shown === 0 ? 'block' : 'none';
+    });
+
+    document.getElementById('year').textContent = new Date().getFullYear();
+  </script>
+</body>
+</html>
