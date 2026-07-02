@@ -151,50 +151,127 @@
 
   <script>
     // ─────────────────────────────────────────────────────────────
-    //  EDIT ME:  add / change links here.  {name, url, desc, icon}
+    //  CONFIG — paste your published Google Sheet CSV URL here.
+    //
+    //  How to get it (one-time):
+    //   1. Make a Google Sheet with a header row:
+    //        section | name | url | desc | icon
+    //   2. Add one row per link. Anyone with edit access can add rows.
+    //   3. File → Share → Publish to web → choose the sheet →
+    //      "Comma-separated values (.csv)" → Publish. Copy that URL.
+    //   4. Paste it below. Leave "" to preview with sample data.
     // ─────────────────────────────────────────────────────────────
-    const LINKS = {
-      "Documentation": [
-        { name: "Onboarding Guide", url: "#", desc: "Getting started for new team members", icon: "📘" },
-        { name: "Engineering Wiki",  url: "#", desc: "Architecture, conventions, how-tos",  icon: "🛠️" },
-        { name: "API Reference",     url: "#", desc: "Backend & service endpoints",         icon: "🔌" },
-      ],
-      "Dashboards & Analytics": [
-        { name: "Amplitude",         url: "#", desc: "Product analytics & funnels",     icon: "📊" },
-        { name: "Firebase Console",  url: "#", desc: "Crashlytics, Remote Config",      icon: "🔥" },
-        { name: "Metabase",          url: "#", desc: "BI dashboards & queries",         icon: "📈" },
-        { name: "Google Analytics",  url: "#", desc: "Web & acquisition metrics",       icon: "🌐" },
-      ],
-      "Tools": [
-        { name: "Permission Cards Editor", url: "http://34.255.177.114:9090", desc: "CloudCmd file manager for cards", icon: "🃏" },
-        { name: "Figma",             url: "#", desc: "Design files & prototypes",       icon: "🎨" },
-        { name: "CI / Builds",       url: "#", desc: "Pipelines & release builds",      icon: "⚙️" },
-      ],
-      "Code": [
-        { name: "eyecon-android",    url: "#", desc: "Android app repository",          icon: "🤖" },
-        { name: "Issue Tracker",     url: "#", desc: "Tasks, bugs & sprints",           icon: "✅" },
-      ],
-    };
+    const SHEET_CSV_URL = "";
     // ─────────────────────────────────────────────────────────────
+
+    // Sample data shown when SHEET_CSV_URL is empty (preview mode).
+    const SAMPLE_ROWS = [
+      { section: "Documentation", name: "Onboarding Guide", url: "#", desc: "Getting started for new team members", icon: "📘" },
+      { section: "Documentation", name: "Engineering Wiki", url: "#", desc: "Architecture, conventions, how-tos", icon: "🛠️" },
+      { section: "Dashboards & Analytics", name: "Amplitude", url: "#", desc: "Product analytics & funnels", icon: "📊" },
+      { section: "Dashboards & Analytics", name: "Firebase Console", url: "#", desc: "Crashlytics, Remote Config", icon: "🔥" },
+      { section: "Tools", name: "Permission Cards Editor", url: "http://34.255.177.114:9090", desc: "CloudCmd file manager for cards", icon: "🃏" },
+      { section: "Tools", name: "Figma", url: "#", desc: "Design files & prototypes", icon: "🎨" },
+      { section: "Code", name: "eyecon-android", url: "#", desc: "Android app repository", icon: "🤖" },
+    ];
 
     const hub = document.getElementById('hub');
-    for (const [section, items] of Object.entries(LINKS)) {
-      const sec = document.createElement('section');
-      sec.className = 'section';
-      sec.innerHTML =
-        '<div class="section-title">' + section +
-        '<span class="count">' + items.length + '</span></div>' +
-        '<div class="grid">' + items.map(function(i) {
-          return '<a class="card" href="' + i.url + '" target="_blank" rel="noopener" ' +
-            'data-search="' + (i.name + ' ' + i.desc + ' ' + section).toLowerCase() + '">' +
-            '<div class="icon">' + i.icon + '</div>' +
-            '<div class="body"><h3>' + i.name + '</h3><p>' + i.desc + '</p></div></a>';
-        }).join('') + '</div>';
-      hub.appendChild(sec);
+    const noResults = document.getElementById('noResults');
+    const filter = document.getElementById('filter');
+
+    function esc(s) {
+      return String(s == null ? '' : s)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
 
-    const filter = document.getElementById('filter');
-    const noResults = document.getElementById('noResults');
+    // RFC-4180-ish CSV parser: handles quoted fields, commas & newlines inside quotes.
+    function parseCSV(text) {
+      const rows = [];
+      let row = [], field = '', inQuotes = false;
+      for (let i = 0; i < text.length; i++) {
+        const c = text[i];
+        if (inQuotes) {
+          if (c === '"') {
+            if (text[i + 1] === '"') { field += '"'; i++; }
+            else inQuotes = false;
+          } else field += c;
+        } else if (c === '"') inQuotes = true;
+        else if (c === ',') { row.push(field); field = ''; }
+        else if (c === '\n') { row.push(field); rows.push(row); row = []; field = ''; }
+        else if (c === '\r') { /* skip */ }
+        else field += c;
+      }
+      if (field.length || row.length) { row.push(field); rows.push(row); }
+      return rows;
+    }
+
+    function rowsFromCSV(text) {
+      const table = parseCSV(text).filter(r => r.some(c => c.trim() !== ''));
+      if (!table.length) return [];
+      const header = table[0].map(h => h.trim().toLowerCase());
+      const idx = k => header.indexOf(k);
+      const iSec = idx('section'), iName = idx('name'), iUrl = idx('url'),
+            iDesc = idx('desc'), iIcon = idx('icon');
+      return table.slice(1).map(r => ({
+        section: (iSec  >= 0 ? r[iSec]  : '').trim() || 'Links',
+        name:    (iName >= 0 ? r[iName] : '').trim(),
+        url:     (iUrl  >= 0 ? r[iUrl]  : '').trim() || '#',
+        desc:    (iDesc >= 0 ? r[iDesc] : '').trim(),
+        icon:    (iIcon >= 0 ? r[iIcon] : '').trim() || '🔗',
+      })).filter(x => x.name);
+    }
+
+    function render(rows) {
+      // Group by section, preserving first-seen order.
+      const groups = new Map();
+      rows.forEach(r => {
+        if (!groups.has(r.section)) groups.set(r.section, []);
+        groups.get(r.section).push(r);
+      });
+
+      hub.innerHTML = '';
+      if (!groups.size) {
+        hub.innerHTML = '<p style="color:var(--muted);padding:40px 0">No links yet. Add a row to the sheet.</p>';
+        return;
+      }
+      groups.forEach((items, section) => {
+        const sec = document.createElement('section');
+        sec.className = 'section';
+        sec.innerHTML =
+          '<div class="section-title">' + esc(section) +
+          '<span class="count">' + items.length + '</span></div>' +
+          '<div class="grid">' + items.map(i => {
+            const search = esc((i.name + ' ' + i.desc + ' ' + section).toLowerCase());
+            return '<a class="card" href="' + esc(i.url) + '" target="_blank" rel="noopener" ' +
+              'data-search="' + search + '">' +
+              '<div class="icon">' + esc(i.icon) + '</div>' +
+              '<div class="body"><h3>' + esc(i.name) + '</h3><p>' + esc(i.desc) + '</p></div></a>';
+          }).join('') + '</div>';
+        hub.appendChild(sec);
+      });
+    }
+
+    function showMessage(msg) {
+      hub.innerHTML = '<p style="color:var(--muted);padding:40px 0">' + esc(msg) + '</p>';
+    }
+
+    async function load() {
+      if (!SHEET_CSV_URL) { render(SAMPLE_ROWS); return; }
+      showMessage('Loading links…');
+      try {
+        // cache-bust so edits show up without a hard refresh
+        const sep = SHEET_CSV_URL.includes('?') ? '&' : '?';
+        const res = await fetch(SHEET_CSV_URL + sep + 'cb=' + Date.now());
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const rows = rowsFromCSV(await res.text());
+        render(rows.length ? rows : SAMPLE_ROWS);
+      } catch (e) {
+        console.error(e);
+        showMessage('Could not load the links sheet. Check that it is published to the web. (' + e.message + ')');
+      }
+    }
+
     filter.addEventListener('input', function () {
       const q = filter.value.trim().toLowerCase();
       let shown = 0;
@@ -211,6 +288,7 @@
     });
 
     document.getElementById('year').textContent = new Date().getFullYear();
+    load();
   </script>
 </body>
 </html>

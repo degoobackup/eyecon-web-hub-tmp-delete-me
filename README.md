@@ -2,17 +2,39 @@
 
 Internal landing page linking to Eyecon's docs, dashboards, and tools.
 Single self-contained `index.html` — no build step, no dependencies.
+Links are managed in a shared **Google Sheet**, so anyone on the team can add
+or edit them without touching code.
 
-## Edit the links
+## Edit the links (no code needed)
 
-Open `index.html` and edit the `LINKS` object near the bottom of the file
-(inside the `<script>` tag). Each entry:
+The page reads its links live from a published Google Sheet. To add/change a
+link, just edit the sheet — the page picks it up on the next refresh.
 
-```js
-{ name: "Amplitude", url: "https://...", desc: "Product analytics", icon: "📊" }
-```
+### One-time setup
 
-Add/remove sections by editing the object keys. Save and refresh — no build needed.
+1. Create a Google Sheet with this **header row** (exact names, lowercase):
+
+   | section | name | url | desc | icon |
+   | ------- | ---- | --- | ---- | ---- |
+
+   Then add one row per link, e.g.:
+
+   | Dashboards | Amplitude | https://analytics.eu.amplitude.com | Product analytics | 📊 |
+
+   - **section** — group heading the card appears under (repeat it across rows).
+   - **icon** — any emoji (optional; defaults to 🔗).
+   - **url / desc** — the link target and one-line description.
+
+2. **File → Share → Publish to web** → select the sheet →
+   choose **Comma-separated values (.csv)** → **Publish**. Copy the URL.
+
+3. Open `index.html`, find `SHEET_CSV_URL` near the top of the `<script>` block,
+   and paste the URL between the quotes. Commit — done.
+
+4. Share **edit** access to the Sheet with whoever should manage links.
+
+> Leaving `SHEET_CSV_URL` empty shows built-in sample data (preview mode).
+> The page HTML-escapes all sheet content, so odd characters won't break it.
 
 ## Preview locally
 
