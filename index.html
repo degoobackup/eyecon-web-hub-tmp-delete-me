@@ -75,15 +75,25 @@
 
     .section { margin-top: 40px; }
     .section-title {
-      display: flex; align-items: center; gap: 10px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
       font-size: 13px; font-weight: 700; text-transform: uppercase;
       letter-spacing: .08em; color: var(--muted);
       margin-bottom: 16px;
     }
+    .section-title .left { display: flex; align-items: center; gap: 10px; }
     .section-title .count {
       font-size: 11px; background: var(--surface-2); color: var(--muted);
       padding: 2px 8px; border-radius: 20px; font-weight: 600;
     }
+    .edit-btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 11px; font-weight: 600; text-transform: none; letter-spacing: 0;
+      color: var(--muted); background: var(--surface);
+      border: 1px solid var(--border); padding: 5px 11px; border-radius: 8px;
+      transition: color .12s, border-color .12s, background .12s; white-space: nowrap;
+    }
+    .edit-btn:hover { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+    .section-empty { color: var(--muted); font-size: 13px; padding: 4px 0 8px; }
 
     .grid {
       display: grid;
@@ -151,28 +161,44 @@
 
   <script>
     // ─────────────────────────────────────────────────────────────
-    //  CONFIG — paste your published Google Sheet CSV URL here.
+    //  CONFIG — connect the page to your Google Sheet.
     //
-    //  How to get it (one-time):
-    //   1. Make a Google Sheet with a header row:
-    //        section | name | url | desc | icon
-    //   2. Add one row per link. Anyone with edit access can add rows.
-    //   3. File → Share → Publish to web → choose the sheet →
-    //      "Comma-separated values (.csv)" → Publish. Copy that URL.
-    //   4. Paste it below. Leave "" to preview with sample data.
+    //  Model: ONE spreadsheet, ONE tab per section.
+    //    • The tab name is the section title shown on the page.
+    //    • Each tab has a header row:   name | url | desc | icon
+    //    • Add a link  = add a row in that tab.
+    //    • Add a section = add a new tab.
+    //    • Each section's "Edit" button opens that exact tab in Sheets.
+    //
+    //  One-time setup:
+    //   1. Share the Sheet: "Anyone with the link" → Viewer.
+    //      (Give Editor access to teammates who should manage links.)
+    //   2. Create a Google Cloud API key with the "Google Sheets API"
+    //      enabled. Restrict it to that API + your Pages domain (referrer).
+    //   3. Fill in the two values below.
+    //      Leave either "" to preview with sample data.
     // ─────────────────────────────────────────────────────────────
-    const SHEET_CSV_URL = "";
+    const SPREADSHEET_ID = "";   // the long id from the sheet URL: /spreadsheets/d/<THIS>/edit
+    const API_KEY        = "";   // Google Sheets API key
     // ─────────────────────────────────────────────────────────────
 
-    // Sample data shown when SHEET_CSV_URL is empty (preview mode).
-    const SAMPLE_ROWS = [
-      { section: "Documentation", name: "Onboarding Guide", url: "#", desc: "Getting started for new team members", icon: "📘" },
-      { section: "Documentation", name: "Engineering Wiki", url: "#", desc: "Architecture, conventions, how-tos", icon: "🛠️" },
-      { section: "Dashboards & Analytics", name: "Amplitude", url: "#", desc: "Product analytics & funnels", icon: "📊" },
-      { section: "Dashboards & Analytics", name: "Firebase Console", url: "#", desc: "Crashlytics, Remote Config", icon: "🔥" },
-      { section: "Tools", name: "Permission Cards Editor", url: "http://34.255.177.114:9090", desc: "CloudCmd file manager for cards", icon: "🃏" },
-      { section: "Tools", name: "Figma", url: "#", desc: "Design files & prototypes", icon: "🎨" },
-      { section: "Code", name: "eyecon-android", url: "#", desc: "Android app repository", icon: "🤖" },
+    // Sample data shown when config is empty (preview mode).
+    const SAMPLE_SECTIONS = [
+      { title: "Documentation", gid: null, links: [
+        { name: "Onboarding Guide", url: "#", desc: "Getting started for new team members", icon: "📘" },
+        { name: "Engineering Wiki", url: "#", desc: "Architecture, conventions, how-tos", icon: "🛠️" },
+      ]},
+      { title: "Dashboards & Analytics", gid: null, links: [
+        { name: "Amplitude", url: "#", desc: "Product analytics & funnels", icon: "📊" },
+        { name: "Firebase Console", url: "#", desc: "Crashlytics, Remote Config", icon: "🔥" },
+      ]},
+      { title: "Tools", gid: null, links: [
+        { name: "Permission Cards Editor", url: "http://34.255.177.114:9090", desc: "CloudCmd file manager for cards", icon: "🃏" },
+        { name: "Figma", url: "#", desc: "Design files & prototypes", icon: "🎨" },
+      ]},
+      { title: "Code", gid: null, links: [
+        { name: "eyecon-android", url: "#", desc: "Android app repository", icon: "🤖" },
+      ]},
     ];
 
     const hub = document.getElementById('hub');
@@ -185,69 +211,84 @@
         .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
 
-    // RFC-4180-ish CSV parser: handles quoted fields, commas & newlines inside quotes.
-    function parseCSV(text) {
-      const rows = [];
-      let row = [], field = '', inQuotes = false;
-      for (let i = 0; i < text.length; i++) {
-        const c = text[i];
-        if (inQuotes) {
-          if (c === '"') {
-            if (text[i + 1] === '"') { field += '"'; i++; }
-            else inQuotes = false;
-          } else field += c;
-        } else if (c === '"') inQuotes = true;
-        else if (c === ',') { row.push(field); field = ''; }
-        else if (c === '\n') { row.push(field); rows.push(row); row = []; field = ''; }
-        else if (c === '\r') { /* skip */ }
-        else field += c;
-      }
-      if (field.length || row.length) { row.push(field); rows.push(row); }
-      return rows;
+    function editUrl(gid) {
+      if (!SPREADSHEET_ID) return '#';
+      const base = 'https://docs.google.com/spreadsheets/d/' + SPREADSHEET_ID + '/edit';
+      return gid == null ? base : base + '#gid=' + gid;
     }
 
-    function rowsFromCSV(text) {
-      const table = parseCSV(text).filter(r => r.some(c => c.trim() !== ''));
-      if (!table.length) return [];
-      const header = table[0].map(h => h.trim().toLowerCase());
+    // Turn a tab's raw rows (array-of-arrays) into link objects using its header row.
+    function linksFromValues(values) {
+      if (!values || !values.length) return [];
+      const header = values[0].map(h => String(h == null ? '' : h).trim().toLowerCase());
       const idx = k => header.indexOf(k);
-      const iSec = idx('section'), iName = idx('name'), iUrl = idx('url'),
-            iDesc = idx('desc'), iIcon = idx('icon');
-      return table.slice(1).map(r => ({
-        section: (iSec  >= 0 ? r[iSec]  : '').trim() || 'Links',
-        name:    (iName >= 0 ? r[iName] : '').trim(),
-        url:     (iUrl  >= 0 ? r[iUrl]  : '').trim() || '#',
-        desc:    (iDesc >= 0 ? r[iDesc] : '').trim(),
-        icon:    (iIcon >= 0 ? r[iIcon] : '').trim() || '🔗',
+      const iName = idx('name'), iUrl = idx('url'), iDesc = idx('desc'), iIcon = idx('icon');
+      const cell = (r, i) => (i >= 0 && r[i] != null ? String(r[i]).trim() : '');
+      return values.slice(1).map(r => ({
+        name: cell(r, iName),
+        url:  cell(r, iUrl)  || '#',
+        desc: cell(r, iDesc),
+        icon: cell(r, iIcon) || '🔗',
       })).filter(x => x.name);
     }
 
-    function render(rows) {
-      // Group by section, preserving first-seen order.
-      const groups = new Map();
-      rows.forEach(r => {
-        if (!groups.has(r.section)) groups.set(r.section, []);
-        groups.get(r.section).push(r);
-      });
+    // Read every (visible) tab of the spreadsheet, in tab order.
+    async function loadFromSheets() {
+      const base = 'https://sheets.googleapis.com/v4/spreadsheets/' + encodeURIComponent(SPREADSHEET_ID);
+      const key = '&key=' + encodeURIComponent(API_KEY);
 
+      // 1) List tabs: title, gid, order.
+      const metaUrl = base + '?fields=' + encodeURIComponent('sheets(properties(sheetId,title,index,hidden))') + key;
+      const metaRes = await fetch(metaUrl, { cache: 'no-store' });
+      if (!metaRes.ok) throw new Error('metadata HTTP ' + metaRes.status);
+      const meta = await metaRes.json();
+      const tabs = (meta.sheets || [])
+        .map(s => s.properties)
+        .filter(p => p && !p.hidden)
+        .sort((a, b) => a.index - b.index);
+      if (!tabs.length) return [];
+
+      // 2) Read all tabs' values in one batch request (order matches ranges).
+      const ranges = tabs
+        .map(t => 'ranges=' + encodeURIComponent("'" + String(t.title).replace(/'/g, "''") + "'"))
+        .join('&');
+      const valUrl = base + '/values:batchGet?' + ranges + '&majorDimension=ROWS' + key;
+      const valRes = await fetch(valUrl, { cache: 'no-store' });
+      if (!valRes.ok) throw new Error('values HTTP ' + valRes.status);
+      const val = await valRes.json();
+      const vr = val.valueRanges || [];
+
+      return tabs.map((t, i) => ({
+        title: t.title,
+        gid: t.sheetId,
+        links: linksFromValues(vr[i] && vr[i].values),
+      }));
+    }
+
+    function render(sections) {
       hub.innerHTML = '';
-      if (!groups.size) {
-        hub.innerHTML = '<p style="color:var(--muted);padding:40px 0">No links yet. Add a row to the sheet.</p>';
+      if (!sections.length) {
+        showMessage('No tabs found in the spreadsheet. Add a tab (section) with a header row: name | url | desc | icon');
         return;
       }
-      groups.forEach((items, section) => {
+      sections.forEach(s => {
         const sec = document.createElement('section');
         sec.className = 'section';
+        const cards = s.links.map(i => {
+          const search = esc((i.name + ' ' + i.desc + ' ' + s.title).toLowerCase());
+          return '<a class="card" href="' + esc(i.url) + '" target="_blank" rel="noopener" ' +
+            'data-search="' + search + '">' +
+            '<div class="icon">' + esc(i.icon) + '</div>' +
+            '<div class="body"><h3>' + esc(i.name) + '</h3><p>' + esc(i.desc) + '</p></div></a>';
+        }).join('');
         sec.innerHTML =
-          '<div class="section-title">' + esc(section) +
-          '<span class="count">' + items.length + '</span></div>' +
-          '<div class="grid">' + items.map(i => {
-            const search = esc((i.name + ' ' + i.desc + ' ' + section).toLowerCase());
-            return '<a class="card" href="' + esc(i.url) + '" target="_blank" rel="noopener" ' +
-              'data-search="' + search + '">' +
-              '<div class="icon">' + esc(i.icon) + '</div>' +
-              '<div class="body"><h3>' + esc(i.name) + '</h3><p>' + esc(i.desc) + '</p></div></a>';
-          }).join('') + '</div>';
+          '<div class="section-title"><span class="left">' + esc(s.title) +
+          '<span class="count">' + s.links.length + '</span></span>' +
+          '<a class="edit-btn" href="' + esc(editUrl(s.gid)) + '" target="_blank" rel="noopener" ' +
+          'title="Edit this section in Google Sheets">✎ Edit</a></div>' +
+          (s.links.length
+            ? '<div class="grid">' + cards + '</div>'
+            : '<div class="section-empty">No links yet — click Edit to add the first one.</div>');
         hub.appendChild(sec);
       });
     }
@@ -257,18 +298,15 @@
     }
 
     async function load() {
-      if (!SHEET_CSV_URL) { render(SAMPLE_ROWS); return; }
+      if (!SPREADSHEET_ID || !API_KEY) { render(SAMPLE_SECTIONS); return; }
       showMessage('Loading links…');
       try {
-        // cache-bust so edits show up without a hard refresh
-        const sep = SHEET_CSV_URL.includes('?') ? '&' : '?';
-        const res = await fetch(SHEET_CSV_URL + sep + 'cb=' + Date.now());
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        const rows = rowsFromCSV(await res.text());
-        render(rows.length ? rows : SAMPLE_ROWS);
+        const sections = await loadFromSheets();
+        render(sections.length ? sections : SAMPLE_SECTIONS);
       } catch (e) {
         console.error(e);
-        showMessage('Could not load the links sheet. Check that it is published to the web. (' + e.message + ')');
+        showMessage('Could not load links from Google Sheets. Check the spreadsheet ID, the API key, ' +
+          'and that the sheet is shared as "Anyone with the link – Viewer". (' + e.message + ')');
       }
     }
 

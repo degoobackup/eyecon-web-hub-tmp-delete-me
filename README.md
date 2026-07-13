@@ -5,36 +5,49 @@ Single self-contained `index.html` — no build step, no dependencies.
 Links are managed in a shared **Google Sheet**, so anyone on the team can add
 or edit them without touching code.
 
-## Edit the links (no code needed)
+## How links are organized
 
-The page reads its links live from a published Google Sheet. To add/change a
-link, just edit the sheet — the page picks it up on the next refresh.
+**One spreadsheet, one tab per section.**
 
-### One-time setup
+- The **tab name** is the section title shown on the page.
+- Each tab has a header row: `name | url | desc | icon` (icon is any emoji, optional).
+- **Add a link** → add a row in that tab.
+- **Add a section** → add a new tab.
+- Each section on the page has an **✎ Edit** button that opens that exact tab
+  in Google Sheets. The page auto-refreshes its data on reload.
 
-1. Create a Google Sheet with this **header row** (exact names, lowercase):
+Example — a tab named `Dashboards`:
 
-   | section | name | url | desc | icon |
-   | ------- | ---- | --- | ---- | ---- |
+| name | url | desc | icon |
+| ---- | --- | ---- | ---- |
+| Amplitude | https://analytics.eu.amplitude.com | Product analytics | 📊 |
+| Metabase  | https://metabase…                  | BI dashboards     | 📈 |
 
-   Then add one row per link, e.g.:
+## One-time setup
 
-   | Dashboards | Amplitude | https://analytics.eu.amplitude.com | Product analytics | 📊 |
+1. **Share the Sheet**: *Share → General access → Anyone with the link → Viewer.*
+   Give **Editor** access to teammates who should manage links.
+2. **Create a Google Sheets API key**:
+   - In Google Cloud Console, enable the **Google Sheets API**.
+   - **Credentials → Create credentials → API key**.
+   - Restrict it: **API restrictions → Google Sheets API**, and
+     **Application restrictions → HTTP referrers →** your Pages/host domain.
+3. In `index.html`, fill in the two constants near the top of the `<script>`:
+   - `SPREADSHEET_ID` — the long id from the sheet URL
+     (`/spreadsheets/d/`**`<THIS>`**`/edit`).
+   - `API_KEY` — the key from step 2.
+4. Commit. Done.
 
-   - **section** — group heading the card appears under (repeat it across rows).
-   - **icon** — any emoji (optional; defaults to 🔗).
-   - **url / desc** — the link target and one-line description.
-
-2. **File → Share → Publish to web** → select the sheet →
-   choose **Comma-separated values (.csv)** → **Publish**. Copy the URL.
-
-3. Open `index.html`, find `SHEET_CSV_URL` near the top of the `<script>` block,
-   and paste the URL between the quotes. Commit — done.
-
-4. Share **edit** access to the Sheet with whoever should manage links.
-
-> Leaving `SHEET_CSV_URL` empty shows built-in sample data (preview mode).
+> Leaving either constant empty shows built-in sample data (preview mode).
 > The page HTML-escapes all sheet content, so odd characters won't break it.
+
+### Why an API key (and not "Publish to web")?
+
+The API key lets the page **discover every tab automatically** and get each
+tab's id — that's what powers the per-section **Edit** button and makes new
+tabs appear as new sections with zero code changes. A browser API key is safe
+to ship when restricted to the Sheets API + your domain; it only grants
+**read** access to a sheet you've already shared as link-viewable.
 
 ## Preview locally
 
